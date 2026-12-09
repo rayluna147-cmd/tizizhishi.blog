@@ -1,0 +1,303 @@
+---
+import { getCollection } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+
+export async function getStaticPaths() {
+  const reviews = await getCollection('reviews');
+  return reviews.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry: CollectionEntry<'reviews'>;
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await entry.render();
+const d = entry.data;
+
+const allBrands = (await getCollection('reviews')).sort((a, b) => a.data.rank - b.data.rank);
+const currentIndex = allBrands.findIndex((b) => b.slug === entry.slug);
+const prevBrand = currentIndex > 0 ? allBrands[currentIndex - 1] : null;
+const nextBrand = currentIndex < allBrands.length - 1 ? allBrands[currentIndex + 1] : null;
+
+const charCount = entry.body.replace(/\s+/g, '').length;
+const readMinutes = Math.max(4, Math.round(charCount / 450));
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+const breadcrumbs = [
+  { name: '首页', url: '/' },
+  { name: '梯子测评', url: '/reviews/' },
+  { name: `${d.name}深度测评`, url: `/reviews/${entry.slug}` },
+];
+
+const schemas: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: d.title,
+    description: d.description,
+    author: { '@type': 'Person', name: d.author },
+    publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    datePublished: d.pubDate.toISOString(),
+    dateModified: d.updatedDate.toISOString(),
+    mainEntityOfPage: `${SITE.url}/reviews/${entry.slug}`,
+  },
+];
+
+if (d.faq && d.faq.length > 0) {
+  schemas.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: d.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  });
+}
+
+const badgeClass = d.rank === 1 ? 'top1' : d.rank === 2 ? 'top2' : d.rank === 3 ? 'top3' : '';
+---
+
+<BaseLayout
+  title={d.title}
+  description={d.description}
+  keywords={d.keywords}
+  ogType="article"
+  breadcrumbs={breadcrumbs}
+  jsonLd={schemas}
+  showProgress={true}
+>
+  <div class="container article-layout">
+    <article class="article-main">
+      <nav class="breadcrumb" aria-label="面包屑导航">
+        {breadcrumbs.map((b, idx) => (
+          <>
+            {idx > 0 && <span>/</span>}
+            {idx === breadcrumbs.length - 1 ? <span>{b.name}</span> : <a href={b.url}>{b.name}</a>}
+          </>
+        ))}
+      </nav>
+
+      <header class="article-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <span class={`rank-badge ${badgeClass}`}>实测排名第 {d.rank} 名</span>
+          <span class="tag">{d.lineType}</span>
+          <span class="score-pill">综合评分 {d.scores.overall.toFixed(1)} / 10</span>
+        </div>
+        <h1>{d.title}</h1>
+        <div class="article-meta">
+          <span>测评人：{d.author}</span>
+          <span>最后核验：{d.updatedDate.toISOString().slice(0, 10)}</span>
+          <span>正文约 {charCount.toLocaleString()} 字</span>
+          <span>预计阅读 {readMinutes} 分钟</span>
+        </div>
+      </header>
+
+      <!-- Quick Summary & CTA Card -->
+      <div
+        class="card"
+        style="margin-bottom:26px;background:var(--surface-alt);border-color:var(--border-strong);"
+      >
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px;">
+          <div>
+            <strong style="font-size:1.12rem;display:block;margin-bottom:4px;">
+              {d.name} · 为什么排在总榜第 {d.rank} 位？
+            </strong>
+            <p style="margin:0;font-size:0.93rem;color:var(--text-muted);">{d.rankReason}</p>
+          </div>
+        </div>
+
+        {d.featuredPlan && (
+          <div class="featured-deal" style="margin-bottom:14px;">
+            <strong>{d.featuredPlan.badge}：</strong>
+            {d.featuredPlan.name} {d.featuredPlan.price}/{d.featuredPlan.period}（{d.featuredPlan.traffic}）
+          </div>
+        )}
+
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="stat-pill">
+            <strong>{d.scores.speed.toFixed(1)}</strong>
+            <span>晚高峰速度</span>
+          </div>
+          <div class="stat-pill">
+            <strong>{d.scores.stability.toFixed(1)}</strong>
+            <span>长期稳定性</span>
+          </div>
+          <div class="stat-pill">
+            <strong>{d.scores.value.toFixed(1)}</strong>
+            <span>综合性价比</span>
+          </div>
+          <div class="stat-pill">
+            <strong>{d.scores.unlock.toFixed(1)}</strong>
+            <span>流媒体/AI解锁</span>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <a
+            href={d.affiliateUrl}
+            target="_blank"
+            rel="sponsored nofollow noopener noreferrer"
+            class="btn btn-primary"
+          >
+            前往 {d.name} 官网注册 ↗
+          </a>
+          <button type="button" class="coupon-btn" data-copy-coupon={d.couponCode}>
+            专属优惠码：{d.couponCode}（点击复制）
+          </button>
+          <span style="font-size:0.82rem;color:var(--text-subtle);">{d.couponNote}</span>
+        </div>
+      </div>
+
+      <!-- Pricing Table -->
+      <section style="margin-bottom:28px;">
+        <h2 style="margin:0 0 12px;font-size:1.25rem;">{d.name} 全系套餐与资费明细（打折前标价）</h2>
+        <div class="table-wrap">
+          <table class="data-table" style="min-width:520px;">
+            <thead>
+              <tr>
+                <th>套餐名称</th>
+                <th>打折前标价</th>
+                <th>计费周期</th>
+                <th>流量规格</th>
+                <th>备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.plans.map((p) => (
+                <tr style={p.highlight ? 'background:var(--accent-soft);font-weight:600;' : ''}>
+                  <td>
+                    {p.name}
+                    {p.highlight && (
+                      <span
+                        style="margin-left:6px;font-size:0.75rem;padding:2px 6px;border-radius:999px;background:var(--accent);color:#fff;"
+                      >
+                        首推
+                      </span>
+                    )}
+                  </td>
+                  <td><strong>{p.price}</strong></td>
+                  <td>{p.period}</td>
+                  <td>{p.traffic}</td>
+                  <td style="font-size:0.84rem;color:var(--text-muted);">{p.note || '可叠加优惠码 ' + d.couponCode}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Pros & Cons -->
+      <div class="grid-2" style="margin-bottom:28px;">
+        <div class="card" style="padding:16px 18px;border-left:4px solid var(--primary);">
+          <strong style="display:block;margin-bottom:8px;color:var(--primary);">实测突出优点</strong>
+          <ul style="margin:0;padding-left:1.2em;font-size:0.9rem;">
+            {d.pros.map((item) => <li style="margin-bottom:5px;">{item}</li>)}
+          </ul>
+        </div>
+        <div class="card" style="padding:16px 18px;border-left:4px solid var(--danger);">
+          <strong style="display:block;margin-bottom:8px;color:var(--danger);">客观短板与注意点</strong>
+          <ul style="margin:0;padding-left:1.2em;font-size:0.9rem;">
+            {d.cons.map((item) => <li style="margin-bottom:5px;">{item}</li>)}
+          </ul>
+        </div>
+      </div>
+
+      <!-- Review Body -->
+      <div class="prose">
+        <Content />
+      </div>
+
+      <!-- Bottom CTA -->
+      <div
+        class="card"
+        style="margin-top:34px;background:var(--primary-soft);border-color:var(--primary);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;"
+      >
+        <div>
+          <strong style="font-size:1.05rem;display:block;">准备上手 {d.name}？别忘了填优惠码</strong>
+          <span style="font-size:0.88rem;color:var(--text-muted);">
+            结账页输入 <code style="font-weight:700;">{d.couponCode}</code> 享受折后价，建议先核对自己的流量需求再下单。
+          </span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="coupon-btn" data-copy-coupon={d.couponCode}>复制 {d.couponCode}</button>
+          <a
+            href={d.affiliateUrl}
+            target="_blank"
+            rel="sponsored nofollow noopener noreferrer"
+            class="btn btn-primary"
+          >
+            直达 {d.name} 官网 ↗
+          </a>
+        </div>
+      </div>
+
+      {d.faq && d.faq.length > 0 && (
+        <section style="margin-top:36px;padding-top:24px;border-top:1px solid var(--border);">
+          <h2 style="margin:0 0 14px;font-size:1.3rem;">{d.name} 常见疑问（FAQ）</h2>
+          <div class="faq-list">
+            {d.faq.map((item) => (
+              <details class="faq-item">
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <!-- Prev / Next Brand -->
+      <nav
+        style="margin-top:34px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;"
+      >
+        {prevBrand ? (
+          <a href={`/reviews/${prevBrand.slug}`} class="btn btn-outline btn-sm">
+            ← 第 {prevBrand.data.rank} 名：{prevBrand.data.name}测评
+          </a>
+        ) : <span />}
+        {nextBrand ? (
+          <a href={`/reviews/${nextBrand.slug}`} class="btn btn-outline btn-sm">
+            第 {nextBrand.data.rank} 名：{nextBrand.data.name}测评 →
+          </a>
+        ) : <span />}
+      </nav>
+    </article>
+
+    <aside class="article-sidebar">
+      {tocHeadings.length > 0 && (
+        <div class="toc-box">
+          <div class="toc-title">测评目录</div>
+          <ul class="toc-list">
+            {tocHeadings.map((h) => (
+              <li class={`depth-${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div class="toc-box">
+        <div class="toc-title">全部实测排名（{allBrands.length}家）</div>
+        <ul class="toc-list">
+          {allBrands.map((b) => (
+            <li style="margin-bottom:8px;">
+              <a
+                href={`/reviews/${b.slug}`}
+                style={b.slug === entry.slug ? 'color:var(--primary);font-weight:700;' : ''}
+              >
+                #{b.data.rank} {b.data.name}（{b.data.scores.overall.toFixed(1)}分）
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</BaseLayout>

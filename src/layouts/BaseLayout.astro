@@ -1,0 +1,361 @@
+---
+import { SITE, NAV_LINKS } from '@/config/site';
+import '@/styles/global.css';
+
+interface BreadcrumbItem {
+  name: string;
+  url: string;
+}
+
+interface Props {
+  title: string;
+  description?: string;
+  keywords?: string[];
+  canonical?: string;
+  ogType?: 'website' | 'article';
+  breadcrumbs?: BreadcrumbItem[];
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  showProgress?: boolean;
+}
+
+const {
+  title,
+  description = SITE.description,
+  keywords = SITE.defaultKeywords,
+  canonical,
+  ogType = 'website',
+  breadcrumbs = [],
+  jsonLd,
+  showProgress = false,
+} = Astro.props;
+
+const fullTitle = title.includes(SITE.name) ? title : `${title} - ${SITE.name} (${SITE.domain})`;
+const canonicalUrl = canonical || new URL(Astro.url.pathname, SITE.url).toString();
+const mergedKeywords = Array.from(new Set([...keywords, ...SITE.defaultKeywords])).join(',');
+
+const orgSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: SITE.name,
+  alternateName: SITE.enName,
+  url: SITE.url,
+  logo: `${SITE.url}/favicon.svg`,
+  description: SITE.description,
+};
+
+const breadcrumbSchema =
+  breadcrumbs.length > 0
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: breadcrumbs.map((b, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: b.name,
+          item: b.url.startsWith('http') ? b.url : `${SITE.url}${b.url}`,
+        })),
+      }
+    : null;
+
+const extraSchemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const allSchemas = [orgSchema, ...(breadcrumbSchema ? [breadcrumbSchema] : []), ...extraSchemas];
+const currentPath = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="keywords" content={mergedKeywords} />
+    <meta name="author" content={SITE.author} />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS`} href="/rss.xml" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    {allSchemas.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+
+    <script is:inline>
+      (function () {
+        const saved = localStorage.getItem('tz-theme');
+        if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    {showProgress && <div class="reading-progress" id="readingProgress"></div>}
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand-logo" aria-label={SITE.name}>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+            <rect width="64" height="64" rx="14" fill="#0F766E" />
+            <path d="M20 14V50M44 14V50M20 22H44M20 32H44M20 42H44" stroke="#F8FAFC" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="44" cy="22" r="4" fill="#F59E0B" />
+          </svg>
+          <span>{SITE.name}</span>
+          <span class="brand-domain">{SITE.domain}</span>
+        </a>
+
+        <nav aria-label="主导航">
+          <ul class="nav-links" id="navLinks">
+            {NAV_LINKS.map((item) => {
+              const isActive =
+                item.href === '/'
+                  ? currentPath === '/'
+                  : currentPath.startsWith(item.href);
+              return (
+                <li>
+                  <a href={item.href} class={isActive ? 'active' : ''}>
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="openSearchBtn" aria-label="站内搜索">
+            <span>搜索</span>
+            <kbd style="font-size:0.72rem;opacity:0.7;">/</kbd>
+          </button>
+          <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="切换明暗主题">
+            🌓
+          </button>
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="展开菜单">
+            ☰
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-col">
+            <h4>{SITE.name} ({SITE.domain})</h4>
+            <p style="font-size:0.88rem;color:var(--text-muted);margin:0 0 12px;">
+              {SITE.tagline}。本站所有梯子评测均为自费下单与三网晚高峰实测记录，拒绝云评测与无底线吹捧。
+            </p>
+            <p style="font-size:0.82rem;color:var(--text-subtle);margin:0;">
+              提示：本站文章与链接仅用于网络技术交流、学术科研与外贸办公加速参考，请严格遵守所在地区法律法规。
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>核心专题</h4>
+            <ul>
+              <li><a href="/rankings/best-tizi-2026">2026梯子实测排行榜</a></li>
+              <li><a href="/reviews/">全品牌深度测评库</a></li>
+              <li><a href="/cheap/">便宜梯子横评与防跑路</a></li>
+              <li><a href="/cheap/under-10">月付10元以内精选</a></li>
+              <li><a href="/trial/">免费试用与5步验货</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>实操与避坑</h4>
+            <ul>
+              <li><a href="/guide/">梯子选购完全指南</a></li>
+              <li><a href="/guide/clash-verge-rules">Clash Verge Rev 分流教程</a></li>
+              <li><a href="/guide/monthly-vs-yearly">月付还是年付博弈分析</a></li>
+              <li><a href="/guide/risk-warning">梯子跑路九大征兆</a></li>
+              <li><a href="/trial/speedtest-benchmarking">命令行批量压测脚本</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>关于与合规</h4>
+            <ul>
+              <li><a href="/about/">关于梯子知识</a></li>
+              <li><a href="/about/authors">作者与测试者档案</a></li>
+              <li><a href="/about/methodology">评测方法论与打分规则</a></li>
+              <li><a href="/about/disclosure">推广链接与联盟披露</a></li>
+              <li><a href="/about/privacy">隐私权政策</a></li>
+              <li><a href="/about/terms">服务条款与免责声明</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 {SITE.name} ({SITE.domain}). 保留所有权利。</span>
+          <span><a href="/sitemap-index.xml">站点地图</a> · <a href="/rss.xml">RSS 订阅</a></span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Search Modal -->
+    <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="站内搜索">
+      <div class="search-panel">
+        <div class="search-input-wrap">
+          <span>🔍</span>
+          <input
+            type="text"
+            class="search-input"
+            id="searchInput"
+            placeholder="搜索梯子品牌、优惠码、便宜梯子、Clash分流、测速..."
+            autocomplete="off"
+          />
+          <button type="button" class="icon-btn" id="closeSearchBtn">ESC</button>
+        </div>
+        <div class="search-results" id="searchResults">
+          <p style="padding:14px;margin:0;font-size:0.86rem;color:var(--text-subtle);">
+            输入关键词即可即时检索全站测评与长文指南。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="globalToast"></div>
+
+    <script is:inline>
+      // Theme toggle
+      const themeBtn = document.getElementById('themeToggleBtn');
+      themeBtn?.addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          localStorage.setItem('tz-theme', 'light');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          localStorage.setItem('tz-theme', 'dark');
+        }
+      });
+
+      // Mobile menu
+      const mobileBtn = document.getElementById('mobileMenuBtn');
+      const navLinks = document.getElementById('navLinks');
+      mobileBtn?.addEventListener('click', () => {
+        navLinks?.classList.toggle('open');
+      });
+
+      // Reading progress
+      const progressBar = document.getElementById('readingProgress');
+      if (progressBar) {
+        window.addEventListener(
+          'scroll',
+          () => {
+            const h = document.documentElement;
+            const total = h.scrollHeight - h.clientHeight;
+            const pct = total > 0 ? Math.min(100, (h.scrollTop / total) * 100) : 0;
+            progressBar.style.width = pct + '%';
+          },
+          { passive: true }
+        );
+      }
+
+      // Global toast & coupon copy
+      const toastEl = document.getElementById('globalToast');
+      let toastTimer;
+      window.showToast = function (msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      };
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy-coupon]');
+        if (!btn) return;
+        const code = btn.getAttribute('data-copy-coupon');
+        if (!code) return;
+        navigator.clipboard?.writeText(code).then(
+          () => window.showToast('已复制优惠码：' + code),
+          () => window.showToast('优惠码：' + code + '（请手动复制）')
+        );
+      });
+
+      // Instant search
+      const searchModal = document.getElementById('searchModal');
+      const searchInput = document.getElementById('searchInput');
+      const searchResults = document.getElementById('searchResults');
+      let searchIndexCache = null;
+
+      async function loadSearchIndex() {
+        if (searchIndexCache) return searchIndexCache;
+        try {
+          const res = await fetch('/search-index.json');
+          searchIndexCache = await res.json();
+        } catch {
+          searchIndexCache = [];
+        }
+        return searchIndexCache;
+      }
+
+      function openSearch() {
+        searchModal?.classList.add('open');
+        setTimeout(() => searchInput?.focus(), 40);
+        loadSearchIndex();
+      }
+
+      function closeSearch() {
+        searchModal?.classList.remove('open');
+      }
+
+      document.getElementById('openSearchBtn')?.addEventListener('click', openSearch);
+      document.getElementById('closeSearchBtn')?.addEventListener('click', closeSearch);
+      searchModal?.addEventListener('click', (e) => {
+        if (e.target === searchModal) closeSearch();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeSearch();
+        if (
+          (e.key === '/' || (e.key === 'k' && (e.ctrlKey || e.metaKey))) &&
+          document.activeElement?.tagName !== 'INPUT' &&
+          document.activeElement?.tagName !== 'TEXTAREA'
+        ) {
+          e.preventDefault();
+          openSearch();
+        }
+      });
+
+      searchInput?.addEventListener('input', async () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchResults.innerHTML =
+            '<p style="padding:14px;margin:0;font-size:0.86rem;color:var(--text-subtle);">输入关键词即可即时检索全站测评与长文指南。</p>';
+          return;
+        }
+        const items = await loadSearchIndex();
+        const matched = items
+          .filter((item) => {
+            const hay = (item.title + ' ' + item.description + ' ' + (item.keywords || '')).toLowerCase();
+            return hay.includes(q);
+          })
+          .slice(0, 12);
+
+        if (matched.length === 0) {
+          searchResults.innerHTML =
+            '<p style="padding:14px;margin:0;font-size:0.86rem;color:var(--text-subtle);">没有找到相关内容，换个关键词试试。</p>';
+          return;
+        }
+        searchResults.innerHTML = matched
+          .map(
+            (m) =>
+              `<a class="search-result-item" href="${m.url}"><strong>${m.title}</strong><span>${m.category} · ${m.description.slice(0, 72)}...</span></a>`
+          )
+          .join('');
+      });
+    </script>
+  </body>
+</html>

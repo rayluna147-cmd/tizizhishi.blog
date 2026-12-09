@@ -1,0 +1,26 @@
+---
+import { getCollection } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import ArticlePage from '@/components/ArticlePage.astro';
+
+export async function getStaticPaths() {
+  const articles = await getCollection('articles');
+  const detailArticles = articles.filter((a) => !a.data.isIndex);
+  return detailArticles.map((entry) => {
+    const cleanSlug = entry.slug.replace(`${entry.data.section}/`, '');
+    return {
+      params: { section: entry.data.section, slug: cleanSlug },
+      props: { entry },
+    };
+  });
+}
+
+interface Props {
+  entry: CollectionEntry<'articles'>;
+}
+
+const { entry } = Astro.props;
+const showTable = entry.slug.includes('best-tizi-2026') || entry.slug.includes('under-10');
+---
+
+<ArticlePage entry={entry} showBrandTable={showTable} />

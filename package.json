@@ -1,0 +1,21 @@
+{
+  "name": "tizizhishi-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "梯子知识 - 独立网络加速与科学上网梯子实测博客",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "indexnow": "node scripts/submit-indexnow.mjs",
+    "indexnow:dry": "node scripts/submit-indexnow.mjs --dry-run",
+    "sync": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/git-sync.ps1"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.12",
+    "@astrojs/sitemap": "^3.3.0",
+    "astro": "^5.7.0"
+  }
+}

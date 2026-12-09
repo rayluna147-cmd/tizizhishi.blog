@@ -1,0 +1,81 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  brand: CollectionEntry<'reviews'>;
+  compact?: boolean;
+}
+
+const { brand, compact = false } = Astro.props;
+const d = brand.data;
+const badgeClass = d.rank === 1 ? 'top1' : d.rank === 2 ? 'top2' : d.rank === 3 ? 'top3' : '';
+---
+
+<article class={`card brand-card ${d.rank === 1 ? 'rank-1' : ''}`}>
+  <div class="brand-card-top">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+        <span class={`rank-badge ${badgeClass}`}>第 {d.rank} 名</span>
+        <span class="tag">{d.lineType}</span>
+      </div>
+      <h3 class="brand-name">
+        <a href={`/reviews/${brand.slug}`} style="color:var(--text);">{d.name}</a>
+      </h3>
+      <p class="brand-tagline">{d.tagline}</p>
+    </div>
+    <div class="score-pill" title="综合实测评分">{d.scores.overall.toFixed(1)} 分</div>
+  </div>
+
+  {d.featuredPlan && (
+    <div class="featured-deal">
+      <strong>{d.featuredPlan.badge}：</strong>
+      {d.featuredPlan.name} {d.featuredPlan.price}/{d.featuredPlan.period}（{d.featuredPlan.traffic}）
+    </div>
+  )}
+
+  <div class="brand-meta-grid">
+    <div>
+      <span>打折前月付起步</span>
+      <strong>¥{d.startingMonthlyPrice}/月 · {d.startingMonthlyTraffic}</strong>
+    </div>
+    <div>
+      <span>折合最低月均</span>
+      <strong>¥{d.effectiveLowestMonthly.toFixed(1)}/月起</strong>
+    </div>
+  </div>
+
+  {!compact && (
+    <p style="margin:0;font-size:0.9rem;color:var(--text-muted);line-height:1.65;">
+      <strong>上榜理由：</strong>{d.rankReason}
+    </p>
+  )}
+
+  <div class="tag-list">
+    {d.tags.slice(0, 4).map((t) => (
+      <span class="tag">{t}</span>
+    ))}
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+    <button type="button" class="coupon-btn" data-copy-coupon={d.couponCode} title="点击复制优惠码">
+      <span>优惠码：{d.couponCode}</span>
+      <span style="font-size:0.75rem;opacity:0.8;">点击复制</span>
+    </button>
+    <span style="font-size:0.78rem;color:var(--text-subtle);">{d.couponNote}</span>
+  </div>
+
+  <div class="brand-card-actions">
+    <a
+      href={d.affiliateUrl}
+      target="_blank"
+      rel="sponsored nofollow noopener noreferrer"
+      class="btn btn-primary btn-sm"
+      style="flex:1;"
+    >
+      直达官网注册 ↗
+    </a>
+    <a href={`/reviews/${brand.slug}`} class="btn btn-outline btn-sm" style="flex:1;">
+      阅读5000字深度测评
+    </a>
+  </div>
+</article>

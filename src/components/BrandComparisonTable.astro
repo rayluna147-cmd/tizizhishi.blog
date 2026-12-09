@@ -1,0 +1,164 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  brands: CollectionEntry<'reviews'>[];
+  tableId?: string;
+}
+
+const { brands, tableId = 'brandCompareTable' } = Astro.props;
+---
+
+<div class="brand-table-block" data-table-block={tableId}>
+  <div class="table-controls">
+    <div class="filter-pills" role="group" aria-label="按条件筛选品牌">
+      <button type="button" class="filter-pill active" data-filter="all">全部收录（{brands.length}家）</button>
+      <button type="button" class="filter-pill" data-filter="yearly">首推年付小包</button>
+      <button type="button" class="filter-pill" data-filter="under20">月付20元以内</button>
+      <button type="button" class="filter-pill" data-filter="bigtraffic">支持1T大流量</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);">
+      <label for={`${tableId}-sort`}>排序：</label>
+      <select
+        id={`${tableId}-sort`}
+        data-sort-select
+        style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;"
+      >
+        <option value="rank">综合实测排名</option>
+        <option value="lowest">折合最低月均（低→高）</option>
+        <option value="monthly">月付起步价（低→高）</option>
+        <option value="score">综合评分（高→低）</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id={tableId}>
+      <thead>
+        <tr>
+          <th>排名</th>
+          <th>品牌与线路</th>
+          <th>打折前月付起步</th>
+          <th>主推/亮点套餐</th>
+          <th>专属优惠码</th>
+          <th>综合评分</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {brands.map((b) => {
+          const d = b.data;
+          const hasYearly = Boolean(d.featuredPlan && d.featuredPlan.period.includes('年'));
+          const hasBigTraffic = d.plans.some((p) => p.traffic.includes('1T') || p.traffic.includes('1.2T'));
+          const badgeClass = d.rank === 1 ? 'top1' : d.rank === 2 ? 'top2' : d.rank === 3 ? 'top3' : '';
+          return (
+            <tr
+              data-rank={d.rank}
+              data-monthly={d.startingMonthlyPrice}
+              data-lowest={d.effectiveLowestMonthly}
+              data-score={d.scores.overall}
+              data-yearly={hasYearly ? '1' : '0'}
+              data-under20={d.startingMonthlyPrice <= 20 ? '1' : '0'}
+              data-bigtraffic={hasBigTraffic ? '1' : '0'}
+            >
+              <td>
+                <span class={`rank-badge ${badgeClass}`}>#{d.rank}</span>
+              </td>
+              <td>
+                <a href={`/reviews/${b.slug}`} style="font-weight:700;color:var(--text);font-size:0.98rem;">
+                  {d.name}
+                </a>
+                <div style="font-size:0.78rem;color:var(--text-subtle);margin-top:2px;">{d.lineType}</div>
+              </td>
+              <td>
+                <strong>¥{d.startingMonthlyPrice}/月</strong>
+                <div style="font-size:0.8rem;color:var(--text-muted);">{d.startingMonthlyTraffic}</div>
+              </td>
+              <td>
+                {d.featuredPlan ? (
+                  <div>
+                    <span style="color:var(--accent);font-weight:700;">{d.featuredPlan.badge}</span>
+                    <div style="font-size:0.83rem;">
+                      {d.featuredPlan.price}/{d.featuredPlan.period} · {d.featuredPlan.traffic}
+                    </div>
+                  </div>
+                ) : (
+                  <div style="font-size:0.84rem;color:var(--text-muted);">
+                    {d.plans[1] ? `${d.plans[1].name} ${d.plans[1].price}/${d.plans[1].period} (${d.plans[1].traffic})` : `${d.plans[0].name} ${d.plans[0].price}/${d.plans[0].period}`}
+                  </div>
+                )}
+              </td>
+              <td>
+                <button type="button" class="coupon-btn" data-copy-coupon={d.couponCode}>
+                  {d.couponCode}
+                </button>
+              </td>
+              <td>
+                <strong style="color:var(--primary);font-size:1rem;">{d.scores.overall.toFixed(1)}</strong>
+                <span style="font-size:0.78rem;color:var(--text-subtle);"> / 10</span>
+              </td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <a
+                    href={d.affiliateUrl}
+                    target="_blank"
+                    rel="sponsored nofollow noopener noreferrer"
+                    class="btn btn-primary btn-sm"
+                  >
+                    官网 ↗
+                  </a>
+                  <a href={`/reviews/${b.slug}`} class="btn btn-outline btn-sm">
+                    测评
+                  </a>
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script is:inline>
+  document.querySelectorAll('[data-table-block]').forEach((block) => {
+    const tbody = block.querySelector('tbody');
+    const filterBtns = block.querySelectorAll('[data-filter]');
+    const sortSelect = block.querySelector('[data-sort-select]');
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    let activeFilter = 'all';
+
+    function applyFilterAndSort() {
+      const sortBy = sortSelect ? sortSelect.value : 'rank';
+      const sorted = [...rows].sort((a, b) => {
+        if (sortBy === 'lowest') return parseFloat(a.dataset.lowest) - parseFloat(b.dataset.lowest);
+        if (sortBy === 'monthly') return parseFloat(a.dataset.monthly) - parseFloat(b.dataset.monthly);
+        if (sortBy === 'score') return parseFloat(b.dataset.score) - parseFloat(a.dataset.score);
+        return parseInt(a.dataset.rank) - parseInt(b.dataset.rank);
+      });
+
+      sorted.forEach((row) => {
+        const show =
+          activeFilter === 'all' ||
+          (activeFilter === 'yearly' && row.dataset.yearly === '1') ||
+          (activeFilter === 'under20' && row.dataset.under20 === '1') ||
+          (activeFilter === 'bigtraffic' && row.dataset.bigtraffic === '1');
+        row.style.display = show ? '' : 'none';
+        tbody.appendChild(row);
+      });
+    }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter || 'all';
+        applyFilterAndSort();
+      });
+    });
+
+    sortSelect?.addEventListener('change', applyFilterAndSort);
+  });
+</script>

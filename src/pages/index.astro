@@ -1,0 +1,220 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BrandCard from '@/components/BrandCard.astro';
+import BrandComparisonTable from '@/components/BrandComparisonTable.astro';
+import { SITE, SECTION_META } from '@/config/site';
+
+const brands = (await getCollection('reviews')).sort((a, b) => a.data.rank - b.data.rank);
+const articles = await getCollection('articles');
+
+const topBrand = brands[0];
+const guideArticles = articles
+  .filter((a) => !a.data.isIndex && a.data.section !== 'about')
+  .sort((a, b) => a.data.order - b.data.order);
+
+const homeFaqs = [
+  {
+    q: '2026年买梯子最稳的选择是哪几家？为什么这样排名？',
+    a: '目前本站实测排名前三分别是光年梯（综合第一，18元/120G月付且有89元/年每月50G的限时年付小包）、极连云（综合第二，96元/年每月60G限时年付+399元600G不限时包齐全）、快狸（综合第三，15元/50G低门槛起步）。排名完全按晚高峰稳定性、单GB实际成本、抗干扰韧性与真实使用顺手度综合排出。',
+  },
+  {
+    q: '第一次买梯子，建议直接买年付还是先买月付试水？',
+    a: '普通品牌一律建议先买一个月基础包试水，尤其是没用过的新梯子；唯一例外是像光年梯89元/年（每月50G）和极连云96元/年（每月60G）这种单年总价不到100元、折合每月七八块钱的限时小包，试错成本本来就和一顿外卖差不多，叠加优惠码后性价比极高。',
+  },
+  {
+    q: '优惠码怎么用？打折前后的价格有区别吗？',
+    a: '本站公示的所有套餐价格均为官方打折前标价，点击卡片或表格里的优惠码按钮即可一键复制（例如光年梯 GNT80、极连云 JLY888、快狸 kl888、速界 sujie888、边缘节点 xk808、可信云 kxy80），在官网结账页粘贴就能直接扣减。',
+  },
+  {
+    q: '本站后续还会继续增加新的梯子品牌测评吗？',
+    a: '会的。本站采用开放式动态品牌库，现阶段精选了经过连续压测的6家主力梯子，后续只要实测到晚高峰表现过硬、资质清晰的新梯子，都会持续补充进榜单并实时更新排名。',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.name,
+    url: SITE.url,
+    description: SITE.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: '2026高性价比梯子实测推荐排行榜',
+    numberOfItems: brands.length,
+    itemListElement: brands.map((b) => ({
+      '@type': 'ListItem',
+      position: b.data.rank,
+      name: b.data.name,
+      url: `${SITE.url}/reviews/${b.slug}`,
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: homeFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={`2026梯子推荐与便宜稳定梯子实测排行榜：${brands.length}家主力梯子真实对比`}
+  description={`梯子知识（tizizhishi.blog）${SITE.updatedLabel}实测更新：收录${brands.length}家自费下单、三网晚高峰连续压测的高性价比梯子，涵盖光年梯、极连云、快狸、速界、边缘节点、可信云深度测评、优惠码、便宜梯子避坑与Clash分流教程。`}
+  breadcrumbs={[{ name: '首页', url: '/' }]}
+  jsonLd={jsonLd}
+>
+  <section class="hero-section">
+    <div class="container">
+      <div class="hero-badge">
+        <span>●</span>
+        <span>{SITE.updatedLabel}持续更新 · 已实测收录 {brands.length} 家梯子（持续扩充中）</span>
+      </div>
+      <h1 class="hero-title">
+        2026 稳定梯子推荐与高性价比实测榜：<br />
+        不吹不黑，把每一分钱花在刀刃上
+      </h1>
+      <p class="hero-lead">
+        买梯子最烦的不是贵几块钱，而是晚上八点看个 4K 都在转圈、或者充完半年直接失联。梯子知识坚持自己掏钱买套餐、在电信/联通/移动三网晚高峰实测，把每家梯子的真实速度、套餐账本、优惠码和短板摊开讲清楚。
+      </p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="#ranking-cards" class="btn btn-primary">直看最新排名总榜 ↓</a>
+        <a href="/rankings/best-tizi-2026" class="btn btn-outline">阅读万字年度横评</a>
+        <a href="/cheap/under-10" class="btn btn-outline">月付10元内精选</a>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-pill">
+          <strong>第 1 名：{topBrand ? topBrand.data.name : '光年梯'}</strong>
+          <span>{topBrand?.data.featuredPlan ? `${topBrand.data.featuredPlan.price}/${topBrand.data.featuredPlan.period} 首推年付小包` : '综合实测榜首'}</span>
+        </div>
+        <div class="stat-pill">
+          <strong>¥{Math.min(...brands.map((b) => b.data.effectiveLowestMonthly)).toFixed(1)}/月起</strong>
+          <span>百元内年付折算最低门槛</span>
+        </div>
+        <div class="stat-pill">
+          <strong>{brands.length} 家精选梯子</strong>
+          <span>动态品牌库 · 后续持续上新</span>
+        </div>
+        <div class="stat-pill">
+          <strong>20+ 篇万字长文</strong>
+          <span>协议/避坑/测速/Clash全覆盖</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Core Pillars -->
+  <section class="section" style="padding-bottom:16px;">
+    <div class="container">
+      <div class="grid-4">
+        {(['rankings', 'cheap', 'guide', 'trial'] as const).map((key) => (
+          <a href={SECTION_META[key].href} class="card" style="display:block;">
+            <strong style="display:block;font-size:1.05rem;color:var(--text);margin-bottom:6px;">
+              {SECTION_META[key].name} →
+            </strong>
+            <span style="font-size:0.86rem;color:var(--text-muted);display:block;">
+              {SECTION_META[key].description}
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Comparison Table -->
+  <section class="section" id="compare-table">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">2026 梯子核心参数与优惠码速查表</h2>
+          <p class="section-sub">
+            标价均为官网打折前原价，点击优惠码可直接复制；支持按条件筛选与排序，后续新增品牌自动同步。
+          </p>
+        </div>
+        <a href="/reviews/" class="btn btn-outline btn-sm">进入测评总库 →</a>
+      </div>
+      <BrandComparisonTable brands={brands} tableId="homeCompareTable" />
+    </div>
+  </section>
+
+  <!-- Brand Ranking Cards -->
+  <section class="section" id="ranking-cards" style="padding-top:12px;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">实测综合排名详细解读（按当前实力排序）</h2>
+          <p class="section-sub">
+            为什么光年梯排第一、极连云排第二、快狸排第三？每家都给出清晰的排名理由与短板提示。
+          </p>
+        </div>
+      </div>
+      <div class="grid-2">
+        {brands.map((brand) => (
+          <BrandCard brand={brand} />
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Long-form Guides -->
+  <section class="section" style="background:var(--surface-alt);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">深度专题长文：从避坑防跑路到客户端调优</h2>
+          <p class="section-sub">
+            每篇专题均围绕真实踩坑场景展开，覆盖便宜梯子成本账本、免费试用验货、Clash Verge Rev 分流与命令行压测。
+          </p>
+        </div>
+      </div>
+      <div class="grid-3">
+        {guideArticles.slice(0, 9).map((art) => {
+          const href = `/${art.data.section}/${art.slug.replace(`${art.data.section}/`, '')}`;
+          return (
+            <a href={href} class="card" style="display:flex;flex-direction:column;gap:8px;">
+              <span class="tag" style="align-self:flex-start;">
+                {SECTION_META[art.data.section].name}
+              </span>
+              <strong style="font-size:1.02rem;color:var(--text);line-height:1.45;">
+                {art.data.shortTitle}
+              </strong>
+              <p style="margin:0;font-size:0.86rem;color:var(--text-muted);line-height:1.6;">
+                {art.data.description.slice(0, 88)}...
+              </p>
+              <span style="margin-top:auto;font-size:0.83rem;font-weight:600;color:var(--primary);">
+                阅读全文 →
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section">
+    <div class="container" style="max-width:880px;">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">新手选梯子高频疑问（FAQ）</h2>
+          <p class="section-sub">挑梯子前先扫一眼这几个最容易踩坑的问题。</p>
+        </div>
+      </div>
+      <div class="faq-list">
+        {homeFaqs.map((item) => (
+          <details class="faq-item">
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

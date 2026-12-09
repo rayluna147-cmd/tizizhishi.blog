@@ -1,0 +1,220 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BrandComparisonTable from '@/components/BrandComparisonTable.astro';
+import { SITE, SECTION_META } from '@/config/site';
+
+interface Props {
+  entry: CollectionEntry<'articles'>;
+  showBrandTable?: boolean;
+}
+
+const { entry, showBrandTable = false } = Astro.props;
+const { Content, headings } = await entry.render();
+const d = entry.data;
+const sectionInfo = SECTION_META[d.section];
+
+const allReviews = (await getCollection('reviews')).sort((a, b) => a.data.rank - b.data.rank);
+const sectionArticles = (await getCollection('articles'))
+  .filter((a) => a.data.section === d.section)
+  .sort((a, b) => a.data.order - b.data.order);
+
+const currentUrl = d.isIndex
+  ? `/${d.section}/`
+  : `/${d.section}/${entry.slug.replace(`${d.section}/`, '')}`;
+
+const breadcrumbs = d.isIndex
+  ? [
+      { name: '首页', url: '/' },
+      { name: sectionInfo.name, url: sectionInfo.href },
+    ]
+  : [
+      { name: '首页', url: '/' },
+      { name: sectionInfo.name, url: sectionInfo.href },
+      { name: d.shortTitle, url: currentUrl },
+    ];
+
+const charCount = entry.body.replace(/\s+/g, '').length;
+const readMinutes = Math.max(2, Math.round(charCount / 450));
+
+const schemas: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': d.schemaType,
+    headline: d.title,
+    description: d.description,
+    author: { '@type': 'Person', name: d.author },
+    publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    datePublished: d.pubDate.toISOString(),
+    dateModified: d.updatedDate.toISOString(),
+    mainEntityOfPage: `${SITE.url}${currentUrl}`,
+  },
+];
+
+if (d.faq && d.faq.length > 0) {
+  schemas.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: d.faq.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  });
+}
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+<BaseLayout
+  title={d.title}
+  description={d.description}
+  keywords={d.keywords}
+  ogType="article"
+  breadcrumbs={breadcrumbs}
+  jsonLd={schemas}
+  showProgress={true}
+>
+  <div class="container article-layout">
+    <article class="article-main">
+      <nav class="breadcrumb" aria-label="面包屑导航">
+        {breadcrumbs.map((b, idx) => (
+          <>
+            {idx > 0 && <span>/</span>}
+            {idx === breadcrumbs.length - 1 ? <span>{b.name}</span> : <a href={b.url}>{b.name}</a>}
+          </>
+        ))}
+      </nav>
+
+      <header class="article-header">
+        {d.badge && (
+          <div style="margin-bottom:10px;">
+            <span class="hero-badge" style="margin-bottom:0;">{d.badge}</span>
+          </div>
+        )}
+        <h1>{d.title}</h1>
+        <div class="article-meta">
+          <span>作者：{d.author}</span>
+          <span>更新：{d.updatedDate.toISOString().slice(0, 10)}</span>
+          <span>字数：约 {charCount.toLocaleString()} 字</span>
+          <span>预计阅读：{readMinutes} 分钟</span>
+        </div>
+      </header>
+
+      {showBrandTable && allReviews.length > 0 && (
+        <div style="margin-bottom:32px;">
+          <h2 style="margin-top:0;font-size:1.25rem;">当前收录梯子实测速查总表（按综合排名动态排序）</h2>
+          <BrandComparisonTable brands={allReviews} tableId="articleBrandTable" />
+        </div>
+      )}
+
+      <div class="prose">
+        <Content />
+      </div>
+
+      {d.faq && d.faq.length > 0 && (
+        <section style="margin-top:40px;padding-top:26px;border-top:1px solid var(--border);">
+          <h2 style="margin:0 0 16px;font-size:1.35rem;">常见问题解答（FAQ）</h2>
+          <div class="faq-list">
+            {d.faq.map((item) => (
+              <details class="faq-item">
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {sectionArticles.length > 1 && (
+        <section style="margin-top:40px;padding-top:24px;border-top:1px solid var(--border);">
+          <h3 style="margin:0 0 14px;font-size:1.1rem;">{sectionInfo.name} · 同专栏延伸阅读</h3>
+          <div class="grid-2">
+            {sectionArticles.map((art) => {
+              const href = art.data.isIndex
+                ? `/${art.data.section}/`
+                : `/${art.data.section}/${art.slug.replace(`${art.data.section}/`, '')}`;
+              const isCurrent = href === currentUrl;
+              return (
+                <a
+                  href={href}
+                  class="card"
+                  style={`padding:14px 16px;display:block;${isCurrent ? 'border-color:var(--primary);background:var(--primary-soft);' : ''}`}
+                >
+                  <strong style="display:block;color:var(--text);font-size:0.95rem;margin-bottom:4px;">
+                    {art.data.shortTitle} {isCurrent ? '（当前）' : ''}
+                  </strong>
+                  <span style="font-size:0.82rem;color:var(--text-muted);">
+                    {art.data.description.slice(0, 56)}...
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </article>
+
+    <aside class="article-sidebar">
+      {tocHeadings.length > 0 && (
+        <div class="toc-box">
+          <div class="toc-title">本文目录</div>
+          <ul class="toc-list">
+            {tocHeadings.map((h) => (
+              <li class={`depth-${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {allReviews.length > 0 && (
+        <div class="toc-box">
+          <div class="toc-title">实测推荐 Top {Math.min(3, allReviews.length)}</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            {allReviews.slice(0, 3).map((r) => (
+              <div style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <a href={`/reviews/${r.slug}`} style="font-weight:700;color:var(--text);font-size:0.9rem;">
+                    #{r.data.rank} {r.data.name}
+                  </a>
+                  <span style="font-size:0.78rem;color:var(--primary);font-weight:700;">
+                    {r.data.scores.overall.toFixed(1)}分
+                  </span>
+                </div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin:3px 0 6px;">
+                  {r.data.featuredPlan
+                    ? `${r.data.featuredPlan.price}/${r.data.featuredPlan.period} · ${r.data.featuredPlan.traffic}`
+                    : `¥${r.data.startingMonthlyPrice}/月 · ${r.data.startingMonthlyTraffic}`}
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button
+                    type="button"
+                    class="coupon-btn"
+                    style="font-size:0.74rem;padding:2px 7px;"
+                    data-copy-coupon={r.data.couponCode}
+                  >
+                    {r.data.couponCode}
+                  </button>
+                  <a
+                    href={r.data.affiliateUrl}
+                    target="_blank"
+                    rel="sponsored nofollow noopener noreferrer"
+                    style="font-size:0.78rem;font-weight:600;"
+                  >
+                    直达官网 ↗
+                  </a>
+                </div>
+              </div>
+            ))}
+            <a href="/reviews/" style="font-size:0.83rem;font-weight:600;text-align:center;">
+              查看全部 {allReviews.length} 家品牌测评 →
+            </a>
+          </div>
+        </div>
+      )}
+    </aside>
+  </div>
+</BaseLayout>

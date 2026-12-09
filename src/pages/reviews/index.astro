@@ -1,0 +1,70 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BrandCard from '@/components/BrandCard.astro';
+import BrandComparisonTable from '@/components/BrandComparisonTable.astro';
+import { SITE } from '@/config/site';
+
+const brands = (await getCollection('reviews')).sort((a, b) => a.data.rank - b.data.rank);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `2026梯子测评总库：${brands.length}家主流梯子深度实测档案`,
+    url: `${SITE.url}/reviews/`,
+    description: '梯子知识全品牌实测档案库，按综合排名、套餐资费、晚高峰实测与优惠码实时汇总。',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems: brands.length,
+    itemListElement: brands.map((b) => ({
+      '@type': 'ListItem',
+      position: b.data.rank,
+      name: b.data.name,
+      url: `${SITE.url}/reviews/${b.slug}`,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={`2026梯子测评大全：${brands.length}家主流高性价比与专线梯子实测总库`}
+  description={`梯子知识独立实测总库，完整收录${brands.length}家精选梯子品牌（光年梯、极连云、快狸、速界、边缘节点、可信云，持续更新），每篇约5000字真实晚高峰体验、全套餐明细、优惠码与优缺点剖析。`}
+  breadcrumbs={[
+    { name: '首页', url: '/' },
+    { name: '梯子测评总库', url: '/reviews/' },
+  ]}
+  jsonLd={jsonLd}
+>
+  <section class="hero-section" style="padding:36px 0 28px;">
+    <div class="container">
+      <div class="hero-badge">动态评测数据库 · 当前已收录 {brands.length} 家（持续新增）</div>
+      <h1 class="hero-title" style="font-size:clamp(1.7rem,3vw,2.3rem);">
+        2026 梯子测评总库：真实自费实测与排名档案
+      </h1>
+      <p class="hero-lead" style="margin-bottom:0;">
+        这里汇总了本站所有已完成完整周期实测的梯子品牌。我们不靠厂商通稿写字，每一篇约 5000 字的独立测评都会讲透它的线路底子、所有套餐的真实单价、晚高峰实测体感、明显短板以及到底值不值得买。
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2 class="section-title" style="margin-bottom:16px;">全品牌交互对比表</h2>
+      <BrandComparisonTable brands={brands} tableId="reviewsIndexTable" />
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:8px;">
+    <div class="container">
+      <h2 class="section-title" style="margin-bottom:18px;">按综合排名浏览全部深度测评</h2>
+      <div class="grid-2">
+        {brands.map((brand) => (
+          <BrandCard brand={brand} />
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
